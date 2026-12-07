@@ -11,7 +11,7 @@ import {TreatmentForm,HealthRegister} from './Health.jsx';
 import BatchPassportScanner from './BatchPassportScanner.jsx';
 import {appendPassportBatch} from './passport-batch.js';
 import PassportScanner from './PassportScanner.jsx';
-import {Dashboard,AnimalProfile} from './HerdViews.jsx';
+import {Dashboard,AnimalProfile,MeasurementList} from './HerdViews.jsx';
 import {appendScore} from './scoring.js';
 import {ScoreWizard, ScoreHistory} from './Scoring.jsx';
 import React,{useState,useEffect,useSyncExternalStore,useRef} from 'react';import{createRoot}from'react-dom/client';import{LayoutDashboard,Beef,Layers,Scale,ClipboardList,HeartPulse,Leaf,Plus,Search,ArrowLeft,ChevronRight,Trash2,Download,Upload,AlertTriangle,CheckCircle,CalendarDays,MapPin,Menu,X,Camera,Info,Target,Activity}from'lucide-react';import{LineChart,Line,XAxis,YAxis,CartesianGrid,Tooltip,ResponsiveContainer}from'recharts';import './style.css';
@@ -52,7 +52,15 @@ return <div className="app"><aside className={'sidebar '+(mobile?'show':'')}><di
  onAnimal={a=>{setSelected(a.id);navigate('Fiche bovin')}}/></>)}</>}
 {page==='Fiche bovin'&&active&&<AnimalProfile key={active.id} animal={active} onRecord={recordDose} onStop={stopCourse} lots={lots} onBack={()=>navigate('Bovins')} onForecast={value=>update(active.id,{targetGmq:value})} onEdit={()=>open('edit',active)} onAction={kind=>open(kind,active)} onRation={()=>navigate('Rations')}/>}
 {page==='Lots'&&<>{panel('Lots et emplacements',<><div className="toolbar"><p>Organisation des animaux par bâtiment, lot et case.</p><button className="primary" onClick={()=>open('lot')}><Plus size={17}/> Nouveau lot</button></div><div className="lot-grid">{lots.map(l=>{const members=animals.filter(a=>a.lot===l.id);return <div className="lot-card" key={l.id}><div className="lot-title"><span className="lot-tag" aria-hidden="true"><Layers size={20}/></span><div><h3>{l.name}</h3><small>{l.building||'Bâtiment non défini'}</small></div><b>{members.length} bovins</b></div><p>{l.description}</p><div className="case-list">{members.map(a=><button key={a.id} onClick={()=>{setSelected(a.id);navigate('Fiche bovin')}}><Beef size={16}/><span>{a.number}</span><small>{a.place||'Case non précisée'}</small><ChevronRight size={15}/></button>)}{!members.length&&<small>Aucun animal affecté</small>}</div>{canDelete&&<button type="button" className="outline delete-record" disabled={syncing} onClick={deleteLot(l)} aria-label={`Supprimer le lot ${l.name}`}><Trash2 size={17}/> Supprimer le lot</button>}</div>})}</div></>)}</>}
-{['Pesées','Pointages'].includes(page)&&panel(page,<><p className="muted">Choisissez un bovin pour consulter son historique et ajouter une observation.</p><div className="rows">{animals.map(a=><button className="animal-row" key={a.id} onClick={()=>{setSelected(a.id);if(page==='Pointages')navigate('Fiche bovin');else open(page==='Pesées'?'weight':'treatment',a)}}><div className="cow-icon"><Beef/></div><span><b>{a.number}</b><small>{a.race} · {a.lot}</small></span><ChevronRight/></button>)}</div></>)}
+{['Pesées','Pointages'].includes(page)&&panel(page,<MeasurementList
+ animals={animals}
+ lots={lots}
+ kind={page==='Pesées'?'weight':'score'}
+ onAnimal={animal=>{
+  if(page==='Pesées')open('weight',animal);
+  else {setSelected(animal.id);navigate('Fiche bovin')}
+ }}
+/>)}
 {page==='Sanitaire'&&<HealthRegister onRecord={recordDose} onStop={stopCourse} animals={animals} onAdd={a=>open('treatment',a)} onAnimal={a=>{setSelected(a.id);navigate('Fiche bovin')}}/>}
 {page==='Rations'&&<><DailyRations animals={animals} onAnimal={a=>{setSelected(a.id);navigate('Fiche bovin')}}/><RationPlanner animals={animals} lots={lots} selected={selected} onAssign={async(assignments,recipe)=>{await setAnimals(current=>assignRation(current,assignments,recipe))}} onSave={async(type,key,ration)=>{const list=type==='animal'?animals:lots;const next=list.map(item=>item.id===key?{...item,rations:[...(item.rations||[]),ration]}:item);try{if(type==='animal')await setAnimals(next);else await setLots(next)}catch{throw new Error('Enregistrement impossible sur cet appareil. Exportez une sauvegarde ou libérez de la place.')}}}/></>}
 </div></main>

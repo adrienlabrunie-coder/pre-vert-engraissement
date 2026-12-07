@@ -8,11 +8,37 @@ import React,{useState} from 'react';
 import {Beef,Layers,Scale,ClipboardList,HeartPulse,Leaf,Plus,ChevronRight,CalendarDays,Target,Activity,ArrowLeft,MapPin,ArrowUpRight,Clock3,ScanLine} from 'lucide-react';
 import {ComposedChart,Line,Area,XAxis,YAxis,CartesianGrid,Tooltip,ResponsiveContainer,ReferenceLine} from 'recharts';
 import {ScoreHistory} from './Scoring.jsx';
-import {currentWeight,ageMonths,mean,gain,herdSummary,weightsOf,formatDate,eventsOf} from './herd.js';
+import {currentWeight,ageMonths,mean,gain,herdSummary,weightsOf,formatDate,eventsOf,groupAnimalsByRecentRecord} from './herd.js';
 const number=(n,d=0)=>n==null?'—':n.toLocaleString('fr-FR',{maximumFractionDigits:d,minimumFractionDigits:d});
 export function Panel({title,children,action,className=''}){return <section className={'panel '+className}><div className="panel-head"><h2>{title}</h2>{action}</div>{children}</section>}
 function Metric({icon:Icon,label,value,detail}){return <div className="metric"><span className="metric-icon"><Icon size={24}/></span><div><small>{label}</small><b>{value}</b>{detail&&<span>{detail}</span>}</div></div>}
 function AnimalRow({animal,lots,onClick}){return <button className="animal-row" onClick={onClick}><span className="cow-icon"><Beef/></span><span><b>{animal.number} <em className={animal.sex==='F'?'female':'male'}>{animal.sex==='F'?'♀':'♂'}</em></b><small>{animal.race||'Race non renseignée'} · {ageMonths(animal.birth)??'—'} mois · {lots.find(l=>l.id===animal.lot)?.name||(animal.lot?'Lot indisponible':'Sans lot')}</small><BioStatus animal={animal}/></span><strong>{number(currentWeight(animal))} kg</strong><ChevronRight size={18}/></button>}
+export function MeasurementList({animals,lots,kind,onAnimal}){
+ const {due,recent}=groupAnimalsByRecentRecord(animals,kind);
+ const weighing=kind==='weight';
+ const renderRow=({animal,date})=><button type="button" className="animal-row" key={animal.id} onClick={()=>onAnimal(animal)}>
+  <span className="cow-icon"><Beef/></span>
+  <span>
+   <b>{animal.number}</b>
+   <small>{animal.race||'Race non renseignée'} · {lots.find(lot=>lot.id===animal.lot)?.name||'Sans lot'}</small>
+   <span className="measurement-date">{date
+    ?`${weighing?'Dernière pesée':'Dernier pointage'} le ${formatDate(date)}`
+    :weighing?'Aucune pesée':'Aucun pointage'}</span>
+  </span>
+  <ChevronRight size={18} aria-hidden="true"/>
+ </button>;
+ if(!animals.length)return <p className="empty">Aucun bovin.</p>;
+ return <>
+  {due.length>0&&<section aria-label={weighing?'À peser':'À pointer'}>
+   <h3>{weighing?'À peser':'À pointer'}</h3>
+   <div className="rows">{due.map(renderRow)}</div>
+  </section>}
+  {recent.length>0&&<section className="measurement-recent" aria-label="Faits il y a moins de 21 jours">
+   <h3>Faits il y a moins de 21 jours</h3>
+   <div className="rows">{recent.map(renderRow)}</div>
+  </section>}
+ </>;
+}
 export function WeightChart({animal,lot}){
  const comparison=weightComparison(animal,lot),{points,plan,last,deviation,targetDate}=comparison;
  const dateLabel=time=>new Date(time).toLocaleDateString('fr-FR',{timeZone:'UTC'});
